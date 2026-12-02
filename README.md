@@ -1,45 +1,65 @@
 <h1 align="center"><img src="dist/logo.svg" width="28" height="32" alt="Fir tree"> Trace</h1>
 
-Local code review for **Codex and Claude Code**. Explore changes, leave line comments, and get agent replies in the same threads.
+Trace is a local Git diff viewer for **Codex and Claude Code**. Ask about a line, send the comment to the agent that opened the review, and read its reply under the code. When the agent edits the file, you can inspect the fix and keep reviewing in the same browser tab.
 
-![Trace with New Year lights: explore Graph, inspect unchanged tests, find usages in the diff, and send feedback](docs/assets/graph-review.gif)
+![A reviewer sends a line comment, reads the agent's reply and refreshes the diff to inspect the fix](docs/assets/continuous-review.gif)
 
-## Review changes in context
+## Install and start a review
 
-**Graph starts with changed files. Select a node to reveal connected code and tests, then inspect its diff or source on the right.** Spot changed code whose existing test did not change—and check what that test actually covers.
-
-- **Know which checkout you are reviewing.** See the current branch, the workspace/checkout’s absolute path, and whether it is a linked Git worktree, together with the base and comparison mode for the current diff.
-- **Explore freely.** Drag nodes, zoom with a trackpad or buttons, and resize the file preview. Selected nodes are centered without changing zoom.
-- **Find Usages in the diff.** Click an identifier, use **Cmd + click**, or press **Option + F7** after selecting it. Choose a result to jump to its file and line.
-- **Track progress.** Comment badges stay on nodes. Viewed files leave the graph; **Reset Viewed** restores them. **Reset graph** clears exploration while keeping review progress.
-- **Review commit by commit.** Open **Commits** and check **Viewed** in the diff or beside a commit in the timeline. Uncheck it to revisit the commit later. **Approve commit** records approval separately. The timeline stays on the right as you read the diff. On smaller screens, use the file sidebar button to open the file list. Select an adjacent commit to keep reading, or choose **Overall** for the combined changes.
-- **Finish a review.** Click **Approve** in the header to save approval for the displayed changes and stop this local Trace server.
-- **Talk to your agent.** Send questions or requests on the overall diff, a commit or a specific line. Use **Reply** below a message to continue inline. Agent replies appear automatically. [Thread preview](docs/assets/threaded-reply.png).
-
-Graph appears when the current diff includes JavaScript, TypeScript, Kotlin or Python source. Other diffs open in **Files**. Files and Graph share local syntax highlighting in both themes. Find Usages matches identifier names within one side of the diff, so unrelated same-name symbols can appear together. [Graph details](docs/graph.md).
-
-New Year lights decorate the Trace tree and header by default in either color scheme. Toggle **New Year lights** in **Appearance** to save your preference.
-
-## Install
-
-Requires Homebrew, Git, and Codex or Claude Code.
+Install Trace with Homebrew in an environment with Git and your coding agent.
 
 ```sh
 brew tap dmydary-code/trace https://github.com/dmydary-code/trace.git
 brew trust --formula dmydary-code/trace/trace-review
 brew install trace-review
+```
+
+Run `trace-review install codex` for Codex, `trace-review install claude` for Claude Code, or `trace-review install all` for both. Restart your agent and enable the Trace session hooks (in Codex, open `/hooks`). In Codex, ask **“Use Trace to review my changes.”** In Claude Code, run `/trace:review`.
+
+You can also open Trace from a terminal in the Git repository. The viewer shows the checkout path, branch and comparison base.
+
+```sh
+trace-review                                # Working tree against HEAD
+trace-review --staged                       # Staged changes only
+trace-review --base origin/main --merge-base # Changes since the branch point
+```
+
+## Send feedback as you review
+
+1. Click **+** beside a diff line and choose **Add to review** to save a draft. Use **Send now** on one comment to send it immediately, or **Send to agent** in the header to send the drafts together with an optional message.
+2. Keep adding comments while the agent works. Its replies appear automatically in the original threads. Use **Reply** for a follow-up. The comment arrows and the dots beside filenames take you back to earlier discussions.
+3. After a file changes on disk, click **Refresh diff** to read the new revision. **Back to comment threads** opens the saved diff where you left feedback. Use **Resolve** on a thread once you have checked the fix.
+4. Choose **Approve** in the header when you have finished reviewing. Trace records approval for the displayed revision and closes the local viewer. You can reopen the saved diff and its replies later with `trace-review open`.
+
+## Read a diff in context
+
+In **Files**, use the arrows above, between or below hunks to expand unchanged lines. You can read the surrounding function and collapse it again. Existing comments keep their line anchors.
+
+![Expanding the rate table above a changed line and collapsing it again in Files](docs/assets/diff-context.gif)
+
+- **Find Usages** opens when you click an identifier in the diff. Select a match to jump to its line. The search uses the identifier's spelling on the selected side of the diff.
+- **Viewed** collapses a file in Files and hides it in Graph. **Reset Viewed** brings viewed files back.
+- **Commits** opens a timeline for inspecting individual commits. Each commit has its own **Viewed** mark and **Approve commit** action. Choose **Overall** to review the combined changes against the range baseline.
+- **Appearance** controls the light or dark color scheme and the optional New Year lights. Syntax highlighting works offline in both themes.
+
+## Follow code and tests in Graph
+
+**Graph** is available for diffs that include JavaScript, TypeScript, Kotlin or Python source. Select a changed file to reveal its connected files and tests, then select a neighbor to inspect its diff or read its unchanged source in the right-hand pane.
+
+![Selecting a changed file in Graph, revealing a connected file and opening its source](docs/assets/graph-review.gif)
+
+Edge labels show imports, calls and, for supported languages, type references. A **+** or **−** marks a dependency added or removed by the change. Drag nodes, zoom or resize the preview as you explore. **Reset graph** returns to the changed files and keeps your review progress. [Graph controls and language support](docs/graph.md)
+
+## Update
+
+```sh
+brew update
+brew trust --formula dmydary-code/trace/trace-review
+brew upgrade dmydary-code/trace/trace-review
 trace-review install all
 ```
 
-Restart your agent and enable/trust the Trace session hooks (in Codex: `/hooks`). These close the local viewer when its agent session ends; without an active session hook, it remains available while the browser is active and closes after two minutes without a heartbeat or when a detected owning agent exits. In **Codex**, type **`$`** and select the **`review`** skill from the **Trace** plugin, then submit your request. You can also ask **“Use Trace to review my changes.”** In **Claude Code**, run **`/trace:review`**. Or launch directly inside your repository:
-
-```sh
-trace-review
-trace-review --staged
-trace-review --base origin/main --merge-base
-```
-
-To update: `brew update`, `brew trust --formula dmydary-code/trace/trace-review`, and `brew upgrade trace-review`, then `trace-review install all` and restart your agent. [CLI and installation details](docs/cli.md).
+Use the same plugin installation target you chose above, then restart your agent. [CLI options, session hooks and installation details](docs/cli.md)
 
 ## License
 
