@@ -12,7 +12,7 @@ test('Xcode-blocked Git uses a working fallback and keeps literal arguments', as
  await writeFile(good,'#!/bin/sh\nprintf "%s\\n" "$@"\n',{mode:0o755});
  const run=createGitRunner({primary:bad,fallbacks:[good]});
  const args=['--literal-pathspecs','-C','/a repo','diff','--','[literal];file'];
- assert.equal(await run(args),args.join('\n')+'\n');
+ assert.deepEqual(await run(args,{binary:true}),Buffer.from(args.join('\n')+'\n'));
  await rm(bad); assert.equal(await run(['--version']),'--version\n');
 });
 

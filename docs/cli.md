@@ -30,7 +30,7 @@ trace-review doctor                    # Check Git, repository, and installed ag
 
 `--base REF` resolves and freezes the baseline at startup. Without `--merge-base`, it is a direct tree comparison. Working-tree review includes staged, unstaged, and untracked non-ignored files. `--staged` excludes unstaged/untracked changes. Remote refs must already be fetched; Trace never fetches or modifies Git's index.
 
-Renames, deletions, binary files, empty files, and mode changes remain visible. Binary files have no line comments. Untracked text previews larger than 1 MiB are summarized. Symlink previews show their target without reading the target file. Large tracked diffs over the 32 MiB process limit produce an error instead of silently disappearing.
+Renames, deletions, binary files, empty files, and mode changes remain visible. PNG, SVG and JPEG files (including .jpg) up to 16 MiB show an inline image. Click it to inspect it at actual size. Deleted images show their previous version. SVG source lines support review comments. Binary files have no line comments. Untracked text previews larger than 1 MiB are summarized. Symlink previews show their target without reading the target file. Large tracked diffs over the 32 MiB process limit produce an error instead of silently disappearing.
 
 Both `review` and `open` listen for the whole conversation by default. `--listen` selects the same mode explicitly. With `--json`, the command emits one `ready` event with the URL and session ID, followed by a `feedback` event for each submission. Keep the command running and read its output between replies. Use `--standalone` to open a viewer and retrieve feedback later with `trace-review feedback --json`.
 

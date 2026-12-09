@@ -338,6 +338,28 @@ function diffCode(file) {
   }
   return highlightedDiffs.get(file);
 }
+function imagePreview(file) {
+  if (!file.image) return '';
+  if (file.image.message) return `<div class="hunk">${esc(file.image.message)}</div>`;
+  if (!/^[a-f0-9]{64}\.(png|svg|jpeg)$/.test(file.image.key)) return '';
+  const label = file.status === 'D' ? 'Deleted image' : 'Image';
+  return `<button class="image-preview" data-image-file="${esc(file.id)}" aria-label="View ${esc(file.path)} at actual size" title="View at actual size">
+    <img loading="lazy" decoding="async" src="/api/images/${file.image.key}" alt="${label}: ${esc(file.path)}"></button>`;
+}
+
+const imageDialog = $('#image-dialog');
+$('#close-image').onclick = () => imageDialog.close();
+imageDialog.onclose = () => imageDialog.querySelector('img').removeAttribute('src');
+$('#feed').addEventListener('error', event => {
+  const button = event.target.closest('.image-preview');
+  if (button) {
+    const message = document.createElement('div');
+    message.className = 'hunk';
+    message.textContent = 'This image could not be displayed.';
+    button.replaceWith(message);
+  }
+}, true);
+
 function fileCard(f) {
   const r = review(), id = esc(f.id), code = diffCode(f);
   const canExpand = ['M', 'R', 'C'].includes(f.status) && !f.note?.startsWith('Binary');
@@ -371,7 +393,8 @@ function fileCard(f) {
       <span class="stats"><span class="plus">+${adds}</span> <span class="minus">−${dels}</span></span>
       <div class="spacer"></div><label><input type="checkbox" data-viewed="${id}" ${viewed ? 'checked' : ''}>Viewed</label></div>
     ${f.oldPath ? `<div class="hunk">Renamed from ${esc(f.oldPath)}</div>` : ''}
-    ${f.note ? `<div class="hunk">${esc(f.note)}</div>` : ''}<div class="diff">${rows}${gapAt(f.lines.length)}</div></article>`;
+    ${imagePreview(f)}
+    ${f.note && !(f.image?.key && f.note.startsWith('Binary')) ? `<div class="hunk">${esc(f.note)}</div>` : ''}<div class="diff">${rows}${gapAt(f.lines.length)}</div></article>`;
 }
 function renderFeed() {
   if(diffLoading || !session){$('#feed').innerHTML='<div class="empty" role="status" aria-busy="true">Loading diff…</div>';return;}
@@ -396,6 +419,16 @@ function render() { applyTheme(); applySidebarWidth(); $('#files-mode').setAttri
 function jump(id) { if(inGraphMode()) { const f=files().find(f=>f.id===id); if(f){selectGraphNode(f.path);} return; } const f = files().find(f => f.id === id); if (!f) return; activePath = f.path; tree(); document.getElementById(id)?.scrollIntoView({behavior: 'smooth', block: 'start'}); }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.imageFile) {
+    const preview = b.querySelector('img');
+    $('#image-title').textContent = files().find(file => file.id === b.dataset.imageFile).path;
+    const full = imageDialog.querySelector('img');
+    full.src = preview.src;
+    full.alt = preview.alt;
+    b.focus({preventScroll:true});
+    imageDialog.showModal();
+    return;
+  }
   if (b.dataset.sendNow) { void send('changes_requested', b.dataset.sendNow); return; }
   if (b.dataset.openThread) { void showComment(b.dataset.openThread); return; }
   if (b.dataset.contextFile) { void toggleFileContext(b); return; }
@@ -862,7 +895,7 @@ function renderGraph() {
     detailResizer.ondblclick=()=>{state.graphDetailWidth=setDetailWidth(container.clientWidth*.48);persist();};
   }
   if($('#close-graph-file')) $('#close-graph-file').onclick=()=>{openedNode=null;renderGraph();};
-  if(openedNode){const f=files().find(f=>f.path===openedNode);$('#graph-preview-label').hidden=!!f;$('#graph-file-content').innerHTML=f && f.status !== 'D'?fileCard(f):`<div class="file-header">${esc(openedNode)}${f?.status === 'D' ? ' · Previous version' : ''}</div><pre class="graph-source"><code>${graph.sources[openedNode] == null ? 'Source preview unavailable (binary, oversized or unreadable file).' : sourceHtml(graph.sources[openedNode], openedNode, esc)}</code></pre>`;}
+  if(openedNode){const f=files().find(f=>f.path===openedNode);$('#graph-preview-label').hidden=!!f;$('#graph-file-content').innerHTML=f && (f.status !== 'D' || f.image)?fileCard(f):`<div class="file-header">${esc(openedNode)}${f?.status === 'D' ? ' · Previous version' : ''}</div><pre class="graph-source"><code>${graph.sources[openedNode] == null ? 'Source preview unavailable (binary, oversized or unreadable file).' : sourceHtml(graph.sources[openedNode], openedNode, esc)}</code></pre>`;}
   if($('#feed .graph-detail')) $('#feed .graph-detail').scrollTop = detailScroll;
   applyUsageHighlights();
   $('#summary').textContent=`${visible.filter(n=>n.changed).length} changed files · ${visible.filter(n=>!n.changed).length} context files`;

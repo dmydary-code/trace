@@ -49,4 +49,8 @@
   <p>The local Trace server has stopped. You can close this tab.</p>
 </dialog>
 
-<dialog id="handoff"><div class="dialog-head"><div><small>REVIEW</small><h2>Message to agent</h2></div><button id="close-dialog" aria-label="Close">×</button></div><p id="agent-info"></p><div id="review-list"></div><label for="instruction">Message</label><textarea id="instruction" placeholder="Ask a question or request a change"></textarea><div id="job-state" role="status"></div><div class="dialog-actions"><button type="button" class="accent-outline" data-approve-review>Approve</button><button id="cancel-review" hidden>Cancel review</button><button id="copy-prompt">Copy task</button><button id="send" class="primary" hidden>Send to agent ↗</button></div><p class="footnote" id="handoff-help"></p></dialog><div id="toast" role="status"></div><script type="module" src="app.js"></script></body></html>
+<dialog id="handoff"><div class="dialog-head"><div><small>REVIEW</small><h2>Message to agent</h2></div><button id="close-dialog" aria-label="Close">×</button></div><p id="agent-info"></p><div id="review-list"></div><label for="instruction">Message</label><textarea id="instruction" placeholder="Ask a question or request a change"></textarea><div id="job-state" role="status"></div><div class="dialog-actions"><button type="button" class="accent-outline" data-approve-review>Approve</button><button id="cancel-review" hidden>Cancel review</button><button id="copy-prompt">Copy task</button><button id="send" class="primary" hidden>Send to agent ↗</button></div><p class="footnote" id="handoff-help"></p></dialog><div id="toast" role="status"></div><script type="module" src="app.js"></script><dialog id="image-dialog" aria-labelledby="image-title">
+  <div class="dialog-head"><h2 id="image-title"></h2><button id="close-image" aria-label="Close image" autofocus>×</button></div>
+  <div class="image-viewport"><img alt=""></div>
+</dialog>
+</body></html>

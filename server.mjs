@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {randomUUID, randomBytes} from 'node:crypto';
 import {EventEmitter} from 'node:events';
+import {imagePreviews} from './lib/image-previews.mjs';
 import {openRepository} from './lib/git.mjs';
 import {commitTimeline, isCommitId} from './lib/timeline.mjs';
 import {buildGraph} from './lib/graph.mjs';
@@ -40,6 +41,7 @@ export async function createTraceServer(options = {}) {
   const sessionId = randomUUID();
   const viewerHeartbeatMs=Math.min(5000,(options.viewerIdleTimeout||120)*1000/3);
   let running = false, agentRunning = false, submitted = !!options.reviewId, submittedId = options.reviewId || null, origin;
+  const images = imagePreviews(repository.repo, repository.gitDir);
   const timeline = commitTimeline(repository, rangeOptions);
   const rounds = new Map();
   if (submittedId) {
@@ -70,6 +72,7 @@ export async function createTraceServer(options = {}) {
         data = {...await currentSnapshot({from: commit.parent, to: commit.sha, label: commit.parent.slice(0, 8)}), commit};
       }
     }
+    if (id) images.restore(data.files);
     if (id && data.commit) {
       const [approved, viewed] = await Promise.all([timeline.isApproved(data.commit.sha), timeline.isViewed(data.commit.sha)]);
       data.commit = {...data.commit, approved, viewed};
@@ -81,13 +84,14 @@ export async function createTraceServer(options = {}) {
   async function snapshot() {
     if (submittedId) {
       const data = await readSnapshot(repository.gitDir, submittedId);
+      images.restore(data.files);
       return {...data, token, sessionId, viewerHeartbeatMs, handoff: 'saved-review', agent: options.agent || null, submittedReview: await readReview(repository.gitDir, submittedId)};
     }
     return currentSnapshot();
   }
   const graphCache=new Map();
   async function currentSnapshot(range) {
-    const data = await repository.snapshot(range);
+    const data = await repository.snapshot({...range, images});
     const routes = await detectRoutes(repository.repo, data.files);
     return {...data, graph: null, files: data.files.map((f, i) => ({...f, route: routes[i]})), token, sessionId, viewerHeartbeatMs, handoff: options.wait ? 'waiting-agent' : 'inbox', agent: options.agent || null};
   }
@@ -97,6 +101,19 @@ export async function createTraceServer(options = {}) {
       const url = new URL(req.url, origin);
       const navigation = req.method === 'GET' && ['/', '/index.html'].includes(url.pathname) && req.headers['sec-fetch-mode'] === 'navigate';
       if (req.headers['sec-fetch-site'] === 'cross-site' && !navigation) return json(res, 403, {error: 'Cross-site requests are not allowed'});
+      const image = url.pathname.match(/^\/api\/images\/([a-f0-9]{64}\.(png|jpeg|svg))$/);
+      if (req.method === 'GET' && image) {
+        const bytes = await images.read(image[1]);
+        if (!bytes) return json(res, 404, {error:'Unknown image preview'});
+        res.writeHead(200, {
+          'Content-Type': image[2] === 'svg' ? 'image/svg+xml' : 'image/' + image[2],
+          'Cache-Control': 'private, max-age=3600, immutable',
+          'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+          'X-Content-Type-Options': 'nosniff',
+          'Cross-Origin-Resource-Policy': 'same-origin'
+        });
+        return res.end(bytes);
+      }
       const scope = url.searchParams.get('scope');
       if (scope !== null && scope !== 'changes' && scope !== 'overall' && !isCommitId(scope)) return json(res, 400, {error: 'Invalid comparison'});
       if (req.method === 'GET' && url.pathname === '/api/timeline') return json(res, 200, await timeline.list());
@@ -173,6 +190,7 @@ export async function createTraceServer(options = {}) {
           const input = await body(req), current = await currentSnapshot();
           if (input.revision !== current.revision) return json(res, 409, {error: 'Code has changed. Review latest changes before approving.'});
           const {token: ignoredToken, sessionId: ignoredSession, handoff: ignoredHandoff, agent: ignoredAgent, ...saved} = current;
+          await images.persist(saved.files);
           const review = await approveSavedReview(repository.gitDir, submittedId, saved);
           return json(res, 200, {review});
         } finally { running = false; }
@@ -239,6 +257,7 @@ export async function createTraceServer(options = {}) {
           const result = {...review, prompt, reviewPath: join(dir, 'review.json')};
           const {token: ignoredToken, sessionId: ignoredSession, handoff: ignoredHandoff, agent: ignoredAgent, submittedReview: ignoredReview, previousRound: ignoredPrevious, rounds: ignoredRounds, ...savedSnapshot} = current;
           savedSnapshot.repositoryOptions = {base: rangeOptions.base || 'HEAD', frozenRef: repository.baseRevision, staged: !!rangeOptions.staged, mergeBase: !!rangeOptions.mergeBase};
+          await images.persist(savedSnapshot.files);
           await saveReview(repository.gitDir, result, savedSnapshot);
           submitted = true; submittedId = id;
           if (scope) rounds.set(scope, [...ids, id]);
@@ -282,7 +301,7 @@ export async function createTraceServer(options = {}) {
     closing ??= new Promise((resolve, reject) => {
       server.close(error => error ? reject(error) : resolve());
       server.closeAllConnections();
-    });
+    }).finally(() => images.close());
     return closing;
   }
   return {url: origin, repository, events, server, sessionId, close};
