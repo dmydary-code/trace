@@ -3,9 +3,9 @@ class TraceReview < Formula
   homepage "https://github.com/dmydary-code/trace"
   license "MIT"
   url "https://github.com/dmydary-code/trace.git",
-      tag: "v0.8.0",
-      revision: "16aeac1bd3cd8cba32e3d7dd9735e8d2b53ff5c0"
-  version "0.8.0"
+      tag: "v0.9.0",
+      revision: "50cc25854c6010a5611a722dfdafe6e40cf51b53"
+  version "0.9.0"
 
   depends_on "node@22"
   depends_on "git"
